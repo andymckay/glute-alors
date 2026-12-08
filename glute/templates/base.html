@@ -39,6 +39,9 @@
                                 <li class="nav-item">
                                     <a class="nav-link" href="{% url 'health:health_list' %}">Health</a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{% url 'alors:notes' %}">Notes</a>
+                                </li>
                             </ul>
                             <ul class="nav nav-underline pb-4">
                                 <li class="nav-item">
@@ -60,6 +63,7 @@
                                         <li><a class="dropdown-item" href="{% url 'alors:add_planned' %}">Planned run</a></li>
                                         <li><a class="dropdown-item" href="{% url 'alors:saved_workout_list' %}">Saved run</a></li>
                                         <li><a class="dropdown-item" href="{% url 'weights:workout_list' %}">Planned weights</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'alors:notes' %}">Notes</a></li>
                                         <li><a class="dropdown-item" href="{% url 'alors:issue_list' %}">Issues</a></li>
                                         <li><a class="dropdown-item" href="{% url 'alors:label_list' %}">Labels</a></li>
                                         <li><a class="dropdown-item" href="{% url 'alors:profile' %}">Profile</a></li>

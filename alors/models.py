@@ -367,6 +367,24 @@ class Workout(CreatedByModel):
             return NullParser()
 
 
+class Note(CreatedByModel):
+    """A Markdown note created by a user."""
+
+    text = models.TextField(
+        "note",
+        help_text="Markdown is supported.",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "note"
+        verbose_name_plural = "notes"
+
+    def __str__(self):
+        text = self.text if len(self.text) <= 80 else self.text[:77] + "…"
+        return f"{self.created_by or 'Anonymous'}: {text}"
+
+
 class Comment(CreatedByModel):
     """A Markdown comment attached to a planned or completed workout."""
 

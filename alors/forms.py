@@ -6,6 +6,7 @@ from .models import (
     Comment,
     Issue,
     Label,
+    Note,
     PlannedWorkout,
     SavedWorkout,
     Status,
@@ -394,6 +395,26 @@ class CommentForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["text"].label = "Add a comment"
+        self.fields["text"].help_text = "Markdown is supported."
+
+
+class NoteForm(forms.ModelForm):
+    class Meta:
+        model = Note
+        fields = ["text"]
+        widgets = {
+            "text": forms.Textarea(
+                attrs={
+                    "rows": 5,
+                    "class": "form-control",
+                    "placeholder": "Write a note",
+                }
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["text"].label = 'Add a note. Notes are not shared with users who have "visibility" set in the profile.'
         self.fields["text"].help_text = "Markdown is supported."
 
 

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load markdown_extras %}
+{% block main %}
+<div class="container-lg">
+    <div class="row">
+        <div class="col-lg-7">
+            <h2 class="mb-1">Notes</h2>
+            <form method="post" class="mb-4" novalidate>
+                {% csrf_token %}
+                {% for field in form %}
+                    <div class="mb-3">
+                        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        {% for error in field.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary">Add note</button>
+            </form>
+
+            <h3>Previous notes</h3>
+            <ul class="list-group">
+                {% for note in notes %}
+                    <li class="list-group-item">
+                        <time class="text-muted small" datetime="{{ note.created_at|date:'c' }}">{{ note.created_at }}</time>
+                        <div>{{ note.text|markdown }}</div>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item">No notes yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

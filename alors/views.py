@@ -11,6 +11,7 @@ from .forms import (
     CommentForm,
     IssueForm,
     LabelForm,
+    NoteForm,
     PlannedWorkoutForm,
     PlannedWorkoutModalForm,
     PlannedWorkoutUpdateForm,
@@ -25,6 +26,7 @@ from .models import (
     SavedWorkout,
     Issue,
     Label,
+    Note,
     UserProfile,
     WeeklySummary,
 )
@@ -594,6 +596,23 @@ def saved_workout_list(request):
     return render(
         request, "saved_workout_list.html", {"saved_workouts": saved_workouts}
     )
+
+
+@login_required
+def notes(request):
+    if request.method == "POST":
+        form = NoteForm(request.POST)
+        if form.is_valid():
+            note = form.save(commit=False)
+            note.created_by = request.user
+            note.save()
+            messages.success(request, "Note added.")
+            return redirect("alors:notes")
+    else:
+        form = NoteForm()
+
+    user_notes = Note.objects.filter(created_by=request.user)
+    return render(request, "notes.html", {"form": form, "notes": user_notes})
 
 
 @login_required

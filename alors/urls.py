@@ -15,6 +15,7 @@ urlpatterns = [
         name="mark_all_notifications_read",
     ),
     path("calendar/", views.calendar, name="calendar"),
+    path("notes/", views.notes, name="notes"),
     path("planned/add/", views.add_planned, name="add_planned"),
     path(
         "planned/week-summary/",
