@@ -1,6 +1,7 @@
 import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
@@ -546,19 +547,21 @@ class AddPlannedModalTests(TestCase):
         UserProfile.objects.create(user=self.user)
         self.client.force_login(self.user)
 
+    def get_calendar(self, **params):
+        # Add-plan links only render for days after today, so freeze today
+        # before the hardcoded date to keep these tests deterministic.
+        with mock.patch("alors.forms.today", return_value=date(2026, 11, 1)):
+            return self.client.get(reverse("alors:calendar"), params).content.decode()
+
     def test_monthly_renders_the_add_modal_and_wires_the_links(self):
-        content = self.client.get(
-            reverse("alors:calendar"), {"d": "2026-11-05"}
-        ).content.decode()
+        content = self.get_calendar(d="2026-11-05")
         self.assertIn('id="add-planned"', content)
         self.assertIn(f'action="{reverse("alors:add_planned")}"', content)
         # The link opens the modal and carries the day it was clicked on.
         self.assertIn('data-bs-target="#add-planned" data-date="2026-11-05"', content)
 
     def test_weekly_renders_the_add_modal(self):
-        content = self.client.get(
-            reverse("alors:calendar"), {"d": "2026-11-05", "r": "w"}
-        ).content.decode()
+        content = self.get_calendar(d="2026-11-05", r="w")
         self.assertIn('id="add-planned"', content)
         self.assertIn('data-bs-target="#add-planned" data-date="2026-11-05"', content)
 
