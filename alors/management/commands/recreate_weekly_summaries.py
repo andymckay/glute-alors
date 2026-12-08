@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 
 from alors.models import PlannedWorkout, WeeklySummary, Workout
-from alors.signals import _sunday_for, refresh_weekly_summary
+from alors.signals import _summary_viewer_ids, _sunday_for, refresh_weekly_summary
 
 
 def _as_local_date(value):
@@ -65,21 +65,26 @@ class Command(BaseCommand):
             date__gte=first_sunday, date__lte=last_sunday
         ).delete()
 
-        # Every owner with work in the rebuilt weeks needs their summaries.
+        # Every owner with work in the rebuilt weeks, and everyone who can see
+        # that work, needs their summaries.
         week_start = first_sunday - datetime.timedelta(days=6)
-        user_ids = set(
+        owner_ids = set(
             PlannedWorkout.objects.filter(
                 workout_date__gte=week_start,
                 workout_date__lte=last_sunday,
             ).values_list("created_by_id", flat=True)
         )
-        user_ids.update(
+        owner_ids.update(
             Workout.objects.filter(
                 workout_date_for_timezone__date__gte=week_start,
                 workout_date_for_timezone__date__lte=last_sunday,
             ).values_list("created_by_id", flat=True)
         )
-        user_ids.discard(None)
+        owner_ids.discard(None)
+
+        user_ids = set()
+        for owner_id in owner_ids:
+            user_ids.update(_summary_viewer_ids(owner_id))
 
         sunday = first_sunday
         while sunday <= last_sunday:

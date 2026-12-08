@@ -154,10 +154,10 @@ def calendar(request):
 
     summaries = dateList(
         WeeklySummary.objects.filter(
-            created_by__in=visible,
+            created_by=request.user,
             date__gte=start,
             date__lte=end,
-        ).order_by("date", "created_by__username")
+        )
     )
 
     weight_workouts = dateList(

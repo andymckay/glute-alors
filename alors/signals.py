@@ -5,6 +5,7 @@ import logging
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.mail import send_mail
 from django.db.models import F
@@ -90,6 +91,10 @@ def _effort_feeling(queryset):
 def refresh_weekly_summary(sunday, user_id):
     """Recompute one user's summary for the week ending on ``sunday``.
 
+    The summary combines the work of everyone the user can see: themselves
+    plus the users who have shared their profile through
+    ``UserProfile.visibility``.
+
     Planned and completed workouts are each aggregated by workout type:
 
     ``{"planned_workout": {"run": {"total_distance": 10.0, "total_time": 0}},
@@ -99,15 +104,21 @@ def refresh_weekly_summary(sunday, user_id):
     """
     if user_id is None:
         return
+    from .utils import visible_users
+
+    user = get_user_model().objects.filter(pk=user_id).first()
+    if user is None:
+        return
+    visible = visible_users(user)
     week_start = sunday - datetime.timedelta(days=6)
 
     planned = PlannedWorkout.objects.filter(
-        created_by_id=user_id,
+        created_by__in=visible,
         workout_date__gte=week_start,
         workout_date__lte=sunday,
     )
     completed = Workout.objects.filter(
-        created_by_id=user_id,
+        created_by__in=visible,
         workout_date_for_timezone__date__gte=week_start,
         workout_date_for_timezone__date__lte=sunday,
     )
@@ -126,6 +137,23 @@ def refresh_weekly_summary(sunday, user_id):
         created_by_id=user_id,
         defaults={"summary": summary},
     )
+
+
+def _summary_viewer_ids(owner_id):
+    """Return the users whose summaries include workouts owned by ``owner_id``.
+
+    That is the owner plus everyone the owner has shared their profile with.
+    """
+    if owner_id is None:
+        return set()
+    viewer_ids = set(
+        UserProfile.objects.filter(user_id=owner_id).values_list(
+            "visibility__pk", flat=True
+        )
+    )
+    viewer_ids.discard(None)
+    viewer_ids.add(owner_id)
+    return viewer_ids
 
 
 def _remember_original_date(sender, instance, **kwargs):
@@ -153,10 +181,14 @@ def _sync_weekly_summary(sender, instance, **kwargs):
     if original is not None:
         sundays.add(_sunday_for(original))
 
-    user_ids = {instance.created_by_id}
+    owner_ids = {instance.created_by_id}
     original_user_id = getattr(instance, "_original_created_by_id", None)
     if original_user_id is not None:
-        user_ids.add(original_user_id)
+        owner_ids.add(original_user_id)
+
+    user_ids = set()
+    for owner_id in owner_ids:
+        user_ids.update(_summary_viewer_ids(owner_id))
 
     for sunday in sundays:
         for user_id in user_ids:
@@ -164,11 +196,13 @@ def _sync_weekly_summary(sender, instance, **kwargs):
 
 
 def _sync_weekly_summary_on_delete(sender, instance, **kwargs):
-    """Refresh the owner's weekly summary after a workout is deleted."""
+    """Refresh the affected weekly summaries after a workout is deleted."""
     value = "workout_date" if instance.is_planned else "workout_date_for_timezone"
     workout_date = getattr(instance, value, None) or instance.workout_date
     if workout_date is not None:
-        refresh_weekly_summary(_sunday_for(workout_date), instance.created_by_id)
+        sunday = _sunday_for(workout_date)
+        for user_id in _summary_viewer_ids(instance.created_by_id):
+            refresh_weekly_summary(sunday, user_id)
 
 
 for _model in (PlannedWorkout, Workout):

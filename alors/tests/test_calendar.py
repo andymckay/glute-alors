@@ -6,7 +6,7 @@ from django.urls import reverse
 from icalendar import Calendar
 
 from ..ical import render_calendar
-from ..models import PlannedWorkout, WorkoutType
+from ..models import PlannedWorkout, UserProfile, WeeklySummary, WorkoutType
 
 
 class IcalGeneratorTests(SimpleTestCase):
@@ -79,3 +79,41 @@ class WebCalFeedTests(TestCase):
         self.assertEqual(start_dates, sorted(start_dates))
         self.assertEqual(start_dates[0], date(2026, 9, 1))
         self.assertEqual(start_dates[1], date(2026, 9, 2))
+
+
+class CalendarSummaryVisibilityTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="runner", password="secret123")
+        self.other = User.objects.create_user(username="other", password="secret")
+        UserProfile.objects.create(user=self.other).visibility.add(self.user)
+        self.client.force_login(self.user)
+        WeeklySummary.objects.create(
+            date=date(2026, 9, 6),
+            created_by=self.user,
+            summary={
+                "planned_workout": {
+                    "run": {"workouts": 1, "total_distance": 10.0, "total_time": 0}
+                },
+                "workout": {},
+                "effort_feeling": [],
+            },
+        )
+        WeeklySummary.objects.create(
+            date=date(2026, 9, 6),
+            created_by=self.other,
+            summary={
+                "planned_workout": {
+                    "walk": {"workouts": 1, "total_distance": 7.5, "total_time": 0}
+                },
+                "workout": {},
+                "effort_feeling": [],
+            },
+        )
+
+    def test_calendar_only_shows_the_logged_in_users_summaries(self):
+        response = self.client.get(
+            reverse("alors:calendar"), {"d": "2026-09-06", "r": "m"}
+        )
+
+        self.assertContains(response, "10.0")
+        self.assertNotContains(response, "7.5")

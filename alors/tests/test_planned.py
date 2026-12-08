@@ -1120,6 +1120,64 @@ class WeeklySummarySignalTests(TestCase):
         self.assertEqual(summary["workout"]["run"]["total_distance"], 5.0)
 
 
+class WeeklySummaryVisibilityTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner", password="secret")
+        self.viewer = User.objects.create_user(username="viewer", password="secret")
+        profile = UserProfile.objects.create(user=self.owner)
+        profile.visibility.add(self.viewer)
+
+    def create_planned(self, workout_date, distance="10.00", user=None):
+        return PlannedWorkout.objects.create(
+            workout_type=WorkoutType.RUN,
+            workout_date=workout_date,
+            total_distance=distance,
+            created_by=user or self.owner,
+        )
+
+    def test_summary_combines_visible_users_workouts(self):
+        self.create_planned(date(2026, 9, 2), distance="10.00")
+        self.create_planned(date(2026, 9, 3), distance="3.00", user=self.viewer)
+
+        summary = WeeklySummary.objects.get(
+            date=date(2026, 9, 6), created_by=self.viewer
+        )
+
+        self.assertEqual(summary.summary["planned_workout"]["run"]["workouts"], 2)
+        self.assertEqual(
+            summary.summary["planned_workout"]["run"]["total_distance"], 13.0
+        )
+
+    def test_owner_summary_leaves_out_workouts_they_cannot_see(self):
+        self.create_planned(date(2026, 9, 2), distance="10.00")
+        self.create_planned(date(2026, 9, 3), distance="3.00", user=self.viewer)
+
+        summary = WeeklySummary.objects.get(
+            date=date(2026, 9, 6), created_by=self.owner
+        )
+
+        self.assertEqual(summary.summary["planned_workout"]["run"]["workouts"], 1)
+        self.assertEqual(
+            summary.summary["planned_workout"]["run"]["total_distance"], 10.0
+        )
+
+    def test_deleting_visible_workout_refreshes_viewer_summary(self):
+        workout = self.create_planned(date(2026, 9, 2), distance="10.00")
+        self.assertTrue(
+            WeeklySummary.objects.filter(
+                date=date(2026, 9, 6), created_by=self.viewer
+            ).exists()
+        )
+
+        workout.delete()
+
+        self.assertFalse(
+            WeeklySummary.objects.filter(
+                date=date(2026, 9, 6), created_by=self.viewer
+            ).exists()
+        )
+
+
 class RecreateWeeklySummariesCommandTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="rebuilder", password="secret")
@@ -1154,6 +1212,17 @@ class RecreateWeeklySummariesCommandTests(TestCase):
         call_command("recreate_weekly_summaries")
 
         self.assertEqual(WeeklySummary.objects.filter(date=date(2026, 9, 6)).count(), 2)
+
+    def test_recreates_a_summary_for_visible_users(self):
+        viewer = User.objects.create_user(username="viewer", password="secret")
+        UserProfile.objects.create(user=self.user).visibility.add(viewer)
+        self.create_planned(date(2026, 9, 2))
+
+        WeeklySummary.objects.all().delete()
+        call_command("recreate_weekly_summaries")
+
+        summary = WeeklySummary.objects.get(date=date(2026, 9, 6), created_by=viewer)
+        self.assertEqual(summary.summary["planned_workout"]["run"]["workouts"], 1)
 
     def test_overwrites_stale_summary_data(self):
         self.create_planned(date(2026, 9, 2))
