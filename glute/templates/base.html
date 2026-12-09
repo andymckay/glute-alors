@@ -20,16 +20,22 @@
 
 <body class="bg-tertiary">
     <header class="bg-tertiary">
+        {% if user.is_anonymous %}
         <div class="container-lg pt-4">
             <h1><img src="{% static 'img/logo.png' %}" style="height: 2em; width: 2em;" />glute alors</h1>
         </div>
+        {% endif %}
         <nav class="border-bottom">
             <div class="container-lg navigation">
                     <div class="row">
                         <div class="col">
                 {% if user.is_authenticated %}
-
-                            <ul class="nav nav-underline">
+                            <ul class="nav nav-underline pt-4">
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{% url 'alors:calendar' %}#today">
+                                        <img src="{% static 'img/logo.png' %}" style="height: 1.75em; width: 2em;" /> Glute Alors
+                                    </a>
+                                </li>
                                 <li class="nav-item">
                                     <a class="nav-link" href="{% url 'alors:calendar' %}#today">Calendar</a>
                                 </li>
@@ -98,9 +104,9 @@
         </main>
         <footer class="bg-tertiary pt-4">
             <div class="container-lg">
-                {% if not user.is_anonymous %}<p class="text-muted">Your timezone: <b id="timezone">{% if not user.profile %}Not set{% else %}{{ user.profile.timezone }}{% endif %}</b></p>{% endif %}
-                <p class="text-muted">Subscribe to planned workouts <a class="text-muted" href="{% url 'alors:planned_webcal' %}">in your calendar</a>.</p>
-                <p class="text-muted">Glute Alors is an <a href="https://github.com/andymckay/glute-alors">open source project</a> made with ❤️ by <a href="https://clearwind.ca">Andy McKay</a>.</p>
+                {% if not user.is_anonymous %}<p class="text-muted">Your timezone: <b id="timezone">{% if not user.profile %}Not set{% else %}{{ user.profile.timezone }}{% endif %}</b> &bull; {% endif %}
+                {% if not user.is_anonymous %}Subscribe <a class="text-muted" href="{% url 'alors:planned_webcal' %}">in your calendar</a>.</p>{% endif %}
+                {% if user.is_anonymous %}<p class="text-muted">Glute Alors is an <a href="https://github.com/andymckay/glute-alors">open source project</a> made with ❤️ by <a href="https://clearwind.ca">Andy McKay</a>.</p>{% endif %}
             </div>
         </footer>
         </div>

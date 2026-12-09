@@ -56,7 +56,13 @@
                     </div>
 
                     <p class="perform-summary card-text text-muted{% if group.done == group.total %} d-none{% endif %}" data-summary>{{ group.done }} of {{ group.total }} sets done</p>
-                    <p class="perform-done card-text text-muted{% if not group.performed %} d-none{% endif %}" data-performed>{{ group.performed }}</p>
+                    <div class="progress perform-progress{% if not group.done %} d-none{% endif %}"
+                         role="progressbar"
+                         aria-label="{{ group.done }} of {{ group.total }} sets done"
+                         aria-valuenow="{{ group.percent }}" aria-valuemin="0" aria-valuemax="100"
+                         data-progress>
+                        <div class="progress-bar" style="width: {{ group.percent }}%;" data-progress-bar>{{ group.percent }}%</div>
+                    </div>
 
                     <table class="table perform-sets">
                         <thead>

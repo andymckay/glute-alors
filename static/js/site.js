@@ -1265,44 +1265,33 @@ function initWorkoutRunner() {
         }
     };
 
-    /**
-     * One logged set as it was written down: ``8 @ 50 lb``, or ``1:30``. The
-     * server writes the same line out for the page as it arrives, so the two
-     * have to agree on how a set reads.
-     */
-    const setSummary = (step) => {
-        const field = (name) => step.querySelector(`[name$="-${name}"]`);
-        const counted = field("reps") || field("duration");
-        const weight = field("weight");
-        const written = counted && counted.value.trim();
-        const load = weight && weight.value.trim();
-        const unit = runner.dataset.weightUnit || "";
-        const loaded = load ? `${Number(load)} ${unit}`.trim() : "";
-        if (written && loaded) {
-            return `${written} @ ${loaded}`;
-        }
-        return written || loaded;
-    };
-
     /** How far along each exercise is, on its card and in the full list. */
     const paintSummaries = () => {
         exerciseGroups.forEach((group) => {
             const rows = Array.from(group.querySelectorAll(".perform-step"));
             const done = rows.filter(isDone).length;
-            const written = rows
-                .filter(isDone)
-                .map(setSummary)
-                .filter((text) => text);
-            // How far along the exercise is, and what has been logged of it.
+            const percent = rows.length
+                ? Math.round((done / rows.length) * 100)
+                : 0;
+            // How far along the exercise is, as a line and as a bar.
             const summary = group.querySelector("[data-summary]");
             if (summary) {
                 summary.textContent = `${done} of ${rows.length} sets done`;
                 summary.classList.toggle("d-none", done === rows.length);
             }
-            const performed = group.querySelector("[data-performed]");
-            if (performed) {
-                performed.textContent = written.join(", ");
-                performed.classList.toggle("d-none", !written.length);
+            const progress = group.querySelector("[data-progress]");
+            if (progress) {
+                progress.classList.toggle("d-none", !done);
+                progress.setAttribute("aria-valuenow", String(percent));
+                progress.setAttribute(
+                    "aria-label",
+                    `${done} of ${rows.length} sets done`
+                );
+                const bar = progress.querySelector("[data-progress-bar]");
+                if (bar) {
+                    bar.style.width = `${percent}%`;
+                    bar.textContent = `${percent}%`;
+                }
             }
             // Every set logged: the exercise is done with.
             const badge = group.querySelector("[data-done-badge]");

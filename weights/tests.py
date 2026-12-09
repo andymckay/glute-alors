@@ -1567,7 +1567,6 @@ class PerformWorkoutTests(TestCase):
         self.assertContains(
             response, f'name="set-{self.second.pk}-reps" form="log-set"'
         )
-        self.assertNotContains(response, "progress-bar")
 
     def test_it_opens_on_the_first_set_still_to_do(self):
         self.first.completed = True
@@ -1648,7 +1647,7 @@ class PerformWorkoutTests(TestCase):
         self.first.refresh_from_db()
         self.assertTrue(self.first.completed)
 
-    def test_the_page_shows_the_time_spent_so_far_instead_of_a_bar(self):
+    def test_the_page_shows_the_time_spent_so_far(self):
         self.workout.started_at = timezone.now() - timedelta(minutes=2)
         self.workout.save()
 
@@ -1656,7 +1655,6 @@ class PerformWorkoutTests(TestCase):
 
         self.assertContains(response, 'data-elapsed="120"')
         self.assertContains(response, ">2:00</span>")
-        self.assertNotContains(response, "progress-bar")
 
     def test_a_finished_workout_shows_the_time_it_took(self):
         self.workout.started_at = timezone.now() - timedelta(hours=1)
@@ -2064,18 +2062,19 @@ class PerformWorkoutTests(TestCase):
         self.assertEqual(content.count('class="card-footer"'), 2)
         self.assertContains(response, "Work on this exercise")
 
-    def test_the_full_list_says_what_was_done_for_an_exercise(self):
+    def test_the_full_list_shows_the_share_of_an_exercise_done(self):
         WeightsWorkoutSet.objects.filter(pk=self.first.pk).update(completed=True)
-        WeightsWorkoutSet.objects.filter(pk=self.second.pk).update(
-            completed=True, weight=Decimal("52.50")
-        )
 
         response = self.client.get(self.url())
 
-        # Each logged set is written back the way it was done.
-        self.assertContains(response, "data-performed>8 @ 50 lb, 10 @ 52.5 lb</p>")
+        # Half the sets are done: the card shows how far along it is rather
+        # than the reps and weight that were logged.
+        self.assertContains(response, 'aria-valuenow="50"')
+        self.assertContains(response, 'style="width: 50%;"')
+        self.assertContains(response, ">50%</div>")
+        self.assertNotContains(response, "data-performed")
 
-    def test_the_full_list_says_what_was_done_for_a_timed_exercise(self):
+    def test_the_full_list_shows_a_timed_exercise_as_done(self):
         entry = WeightsWorkoutExercise.objects.create(
             workout=self.workout, exercise_id=61, position=1
         )
@@ -2086,7 +2085,9 @@ class PerformWorkoutTests(TestCase):
 
         response = self.client.get(self.url())
 
-        self.assertContains(response, "data-performed>1:30 @ 20 lb</p>")
+        self.assertContains(response, 'aria-valuenow="100"')
+        self.assertContains(response, ">100%</div>")
+        self.assertNotContains(response, "data-performed")
 
     def test_a_finished_exercise_offers_the_whole_workout_again(self):
         self.workout.started_at = timezone.now() - timedelta(days=1)

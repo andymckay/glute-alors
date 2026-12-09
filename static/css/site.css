@@ -288,13 +288,20 @@ body.dragging-superset * {
    nothing to log from here. Doing one exercise: the other way round, with the
    workout left to be finished off from the full list. */
 .perform-summary,
-.perform-done {
+.perform-progress {
   display: none;
 }
 
-.perform.showing-all .perform-summary,
-.perform.showing-all .perform-done {
+.perform-progress {
+  max-width: 10em;
+}
+
+.perform.showing-all .perform-summary {
   display: block;
+}
+
+.perform.showing-all .perform-progress {
+  display: flex;
 }
 
 .perform.showing-all .perform-sets {
