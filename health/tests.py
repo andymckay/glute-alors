@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -19,7 +17,7 @@ class HealthModelTests(TestCase):
     def test_records_measurements(self):
         health = Health.objects.create(
             created_by=self.user,
-            weight="176.4",
+            weight="176",
             systolic=120,
             diastolic=80,
             resting_heart_rate=52,
@@ -27,7 +25,7 @@ class HealthModelTests(TestCase):
 
         health.refresh_from_db()
         self.assertEqual(health.created_by, self.user)
-        self.assertEqual(health.weight, Decimal("176.4"))
+        self.assertEqual(health.weight, 176)
         self.assertEqual(health.systolic, 120)
         self.assertEqual(health.diastolic, 80)
         self.assertEqual(health.resting_heart_rate, 52)
@@ -51,8 +49,8 @@ class HealthModelTests(TestCase):
         self.assertIsNone(health.resting_heart_rate)
 
     def test_ordered_newest_first(self):
-        older = Health.objects.create(created_by=self.user, weight="180.0")
-        newer = Health.objects.create(created_by=self.user, weight="178.0")
+        older = Health.objects.create(created_by=self.user, weight="180")
+        newer = Health.objects.create(created_by=self.user, weight="178")
 
         self.assertEqual(list(Health.objects.all()), [newer, older])
 
@@ -72,19 +70,19 @@ class HealthVisibilityTests(TestCase):
         self.client.force_login(self.viewer)
 
         self.viewer_record = Health.objects.create(
-            created_by=self.viewer, weight="170.0"
+            created_by=self.viewer, weight="170"
         )
-        self.owner_record = Health.objects.create(created_by=self.owner, weight="180.0")
+        self.owner_record = Health.objects.create(created_by=self.owner, weight="180")
         self.stranger_record = Health.objects.create(
-            created_by=self.stranger, weight="190.0"
+            created_by=self.stranger, weight="190"
         )
 
     def test_list_shows_own_and_shared_records_only(self):
         response = self.client.get(reverse("health:health_list"))
 
-        self.assertContains(response, "170.0 lb")
-        self.assertContains(response, "180.0 lb")
-        self.assertNotContains(response, "190.0 lb")
+        self.assertContains(response, "170 lb")
+        self.assertContains(response, "180 lb")
+        self.assertNotContains(response, "190 lb")
 
     def test_can_edit_a_shared_record_but_not_an_unshared_one(self):
         response = self.client.get(
@@ -127,7 +125,7 @@ class HealthViewTests(TestCase):
     def test_list_renders_entries(self):
         Health.objects.create(
             created_by=self.user,
-            weight="176.4",
+            weight="176",
             systolic=120,
             diastolic=80,
             resting_heart_rate=52,
@@ -136,7 +134,7 @@ class HealthViewTests(TestCase):
         response = self.client.get(reverse("health:health_list"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "176.4 lb")
+        self.assertContains(response, "176 lb")
         self.assertContains(response, "120/80 mmHg")
         self.assertContains(response, "52 bpm")
 
@@ -149,7 +147,7 @@ class HealthViewTests(TestCase):
         response = self.client.post(
             reverse("health:health_add"),
             {
-                "weight": "176.4",
+                "weight": "176",
                 "systolic": "120",
                 "diastolic": "80",
                 "resting_heart_rate": "52",
@@ -159,12 +157,26 @@ class HealthViewTests(TestCase):
         self.assertRedirects(response, reverse("health:health_list"))
         health = Health.objects.get()
         self.assertEqual(health.created_by, self.user)
-        self.assertEqual(health.weight, Decimal("176.4"))
+        self.assertEqual(health.weight, 176)
         self.assertEqual(health.blood_pressure, "120/80")
         self.assertEqual(health.resting_heart_rate, 52)
 
+    def test_add_rejects_a_fractional_weight(self):
+        response = self.client.post(
+            reverse("health:health_add"),
+            {
+                "weight": "176.4",
+                "systolic": "120",
+                "diastolic": "80",
+                "resting_heart_rate": "52",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Health.objects.exists())
+
     def test_edit_page_prefills_entry(self):
-        health = Health.objects.create(created_by=self.user, weight="180.0")
+        health = Health.objects.create(created_by=self.user, weight="180")
 
         response = self.client.get(reverse("health:health_edit", args=[health.pk]))
 
@@ -172,12 +184,12 @@ class HealthViewTests(TestCase):
         self.assertContains(response, "Edit health entry")
 
     def test_edit_updates_entry(self):
-        health = Health.objects.create(created_by=self.user, weight="180.0")
+        health = Health.objects.create(created_by=self.user, weight="180")
 
         response = self.client.post(
             reverse("health:health_edit", args=[health.pk]),
             {
-                "weight": "178.0",
+                "weight": "178",
                 "systolic": "118",
                 "diastolic": "79",
                 "resting_heart_rate": "50",
@@ -186,12 +198,12 @@ class HealthViewTests(TestCase):
 
         self.assertRedirects(response, reverse("health:health_list"))
         health.refresh_from_db()
-        self.assertEqual(health.weight, Decimal("178.0"))
+        self.assertEqual(health.weight, 178)
         self.assertEqual(health.blood_pressure, "118/79")
         self.assertEqual(health.resting_heart_rate, 50)
 
     def test_delete_removes_entry(self):
-        health = Health.objects.create(created_by=self.user, weight="180.0")
+        health = Health.objects.create(created_by=self.user, weight="180")
 
         response = self.client.post(reverse("health:health_delete", args=[health.pk]))
 
@@ -199,7 +211,7 @@ class HealthViewTests(TestCase):
         self.assertFalse(Health.objects.filter(pk=health.pk).exists())
 
     def test_delete_requires_post(self):
-        health = Health.objects.create(created_by=self.user, weight="180.0")
+        health = Health.objects.create(created_by=self.user, weight="180")
 
         response = self.client.get(reverse("health:health_delete", args=[health.pk]))
 
@@ -208,7 +220,7 @@ class HealthViewTests(TestCase):
 
     def test_list_paginates_entries(self):
         for i in range(PAGE_SIZE + 5):
-            Health.objects.create(created_by=self.user, weight="180.0")
+            Health.objects.create(created_by=self.user, weight="180")
 
         first_page = self.client.get(reverse("health:health_list"))
         self.assertEqual(len(first_page.context["records"]), PAGE_SIZE)
@@ -221,7 +233,7 @@ class HealthViewTests(TestCase):
 
     def test_list_falls_back_to_last_page_for_invalid_page(self):
         for i in range(PAGE_SIZE + 5):
-            Health.objects.create(created_by=self.user, weight="180.0")
+            Health.objects.create(created_by=self.user, weight="180")
 
         response = self.client.get(reverse("health:health_list"), {"page": 999})
 
@@ -229,7 +241,7 @@ class HealthViewTests(TestCase):
         self.assertEqual(response.context["page_obj"].number, 2)
 
     def test_list_hides_pagination_for_single_page(self):
-        Health.objects.create(created_by=self.user, weight="180.0")
+        Health.objects.create(created_by=self.user, weight="180")
 
         response = self.client.get(reverse("health:health_list"))
 

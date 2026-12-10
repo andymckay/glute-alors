@@ -660,10 +660,8 @@ class WeightsWorkoutSet(models.Model):
         blank=True,
         help_text="Repetitions in this set.",
     )
-    weight = models.DecimalField(
+    weight = models.PositiveIntegerField(
         "weight",
-        max_digits=6,
-        decimal_places=2,
         null=True,
         blank=True,
         help_text="Weight used for this set, in the units from your profile.",

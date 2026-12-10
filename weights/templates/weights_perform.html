@@ -97,8 +97,8 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <input type="number" class="form-control form-control-sm" inputmode="decimal"
-                                                min="0" step="0.5" name="set-{{ step.set.pk }}-weight" form="log-set"
+                                        <input type="number" class="form-control form-control-sm" inputmode="numeric"
+                                                min="0" step="1" name="set-{{ step.set.pk }}-weight" form="log-set"
                                                 value="{{ step.set.weight|default_if_none:'' }}">
                                     </td>
                                     <td>

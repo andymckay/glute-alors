@@ -2,7 +2,6 @@ import json
 import re
 import tempfile
 from datetime import timedelta
-from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -446,7 +445,7 @@ class TimedExerciseViewTests(TestCase):
         sets = list(WeightsWorkout.objects.get().exercises.get().sets.all())
         self.assertEqual([model_set.duration_seconds for model_set in sets], [90, 45])
         self.assertEqual([model_set.reps for model_set in sets], [None, None])
-        self.assertEqual(sets[0].weight, Decimal("20.00"))
+        self.assertEqual(sets[0].weight, 20)
 
     def test_add_skips_a_timed_set_without_a_time(self):
         data = self._data(self.TIMED_EXERCISE, [{"duration": ""}])
@@ -535,11 +534,11 @@ class TimedExerciseViewTests(TestCase):
         self.assertEqual(WeightsWorkoutSet.objects.count(), 1)
 
     def test_list_shows_the_time_instead_of_reps(self):
-        self._timed_entry(weight=Decimal("10"))
+        self._timed_entry(weight=10)
 
         response = self.client.get(reverse("weights:workout_list"))
 
-        self.assertContains(response, "1:35 min @ 10.00 lb")
+        self.assertContains(response, "1:35 min @ 10 lb")
         self.assertNotContains(response, "reps")
 
     def test_list_still_shows_reps_for_untimed_sets(self):
@@ -1082,7 +1081,7 @@ class DoWorkoutTests(TestCase):
         WeightsWorkoutSet.objects.create(
             entry=first,
             reps=8,
-            weight=Decimal("50.5"),
+            weight=50,
             rest_seconds=45,
             position=0,
         )
@@ -1091,7 +1090,7 @@ class DoWorkoutTests(TestCase):
             workout=workout, exercise_id=61, position=1, superset=group
         )
         WeightsWorkoutSet.objects.create(
-            entry=second, duration_seconds=90, weight=Decimal("20"), position=0
+            entry=second, duration_seconds=90, weight=20, position=0
         )
         return workout
 
@@ -1173,7 +1172,7 @@ class DoWorkoutTests(TestCase):
                 (model_set.reps, model_set.weight, model_set.duration_seconds)
                 for model_set in actual.exercises.first().sets.all()
             ],
-            [(8, Decimal("50.5"), None), (10, None, None)],
+            [(8, 50, None), (10, None, None)],
         )
         self.assertEqual(actual.completed_set_count(), 0)
 
@@ -1289,7 +1288,7 @@ class DoWorkoutTests(TestCase):
             response, reverse("weights:workout_edit", args=[actual.pk])
         )
         changed.refresh_from_db()
-        self.assertEqual((changed.reps, changed.weight), (5, Decimal("55.00")))
+        self.assertEqual((changed.reps, changed.weight), (5, 55))
         self.assertFalse(WeightsWorkoutSet.objects.filter(pk=dropped.pk).exists())
         self.assertEqual(actual.set_count(), 2)
 
@@ -1522,7 +1521,7 @@ class PerformWorkoutTests(TestCase):
         self.first = WeightsWorkoutSet.objects.create(
             entry=self.entry,
             reps=8,
-            weight=Decimal("50.00"),
+            weight=50,
             rest_seconds=45,
             position=0,
         )
@@ -1777,7 +1776,7 @@ class PerformWorkoutTests(TestCase):
             response, f'name="set-{self.first.pk}-weight" form="log-set"'
         )
         self.assertContains(response, 'value="8"')
-        self.assertContains(response, 'value="50.00"')
+        self.assertContains(response, 'value="50"')
 
     def test_each_set_has_a_plus_holding_its_own_actions(self):
         response = self.client.get(self.url())
@@ -1820,7 +1819,7 @@ class PerformWorkoutTests(TestCase):
             workout=self.workout, exercise_id=61, position=0
         )
         timed = WeightsWorkoutSet.objects.create(
-            entry=entry, duration_seconds=90, weight=Decimal("20.00"), position=0
+            entry=entry, duration_seconds=90, weight=20, position=0
         )
         self.workout.exercises.exclude(pk=entry.pk).delete()
 
@@ -1828,7 +1827,7 @@ class PerformWorkoutTests(TestCase):
 
         added = entry.sets.exclude(pk=timed.pk).get()
         self.assertEqual(added.duration_seconds, 90)
-        self.assertEqual(added.weight, Decimal("20.00"))
+        self.assertEqual(added.weight, 20)
         self.assertIsNone(added.reps)
         self.assertFalse(added.completed)
 
@@ -1928,7 +1927,7 @@ class PerformWorkoutTests(TestCase):
         self.first.refresh_from_db()
         self.assertTrue(self.first.completed)
         self.assertEqual(self.first.reps, 12)
-        self.assertEqual(self.first.weight, Decimal("60.00"))
+        self.assertEqual(self.first.weight, 60)
         # Rest is not on the page, so the set keeps its own.
         self.assertEqual(self.first.rest_seconds, 45)
 
@@ -2079,7 +2078,7 @@ class PerformWorkoutTests(TestCase):
             workout=self.workout, exercise_id=61, position=1
         )
         timed = WeightsWorkoutSet.objects.create(
-            entry=entry, duration_seconds=90, weight=Decimal("20.00"), position=0
+            entry=entry, duration_seconds=90, weight=20, position=0
         )
         WeightsWorkoutSet.objects.filter(pk=timed.pk).update(completed=True)
 
@@ -2180,7 +2179,7 @@ class PerformWorkoutTests(TestCase):
         self.assertTrue(response.json()["ok"])
         self.first.refresh_from_db()
         self.assertEqual(self.first.reps, 5)
-        self.assertEqual(self.first.weight, Decimal("55.00"))
+        self.assertEqual(self.first.weight, 55)
         self.assertEqual(self.first.rest_seconds, 90)
         self.assertTrue(self.first.completed)
 
@@ -2986,14 +2985,14 @@ class WeightsWorkoutViewTests(TestCase):
             workout=workout, exercise_id=1, position=0
         )
         WeightsWorkoutSet.objects.create(
-            entry=first, reps=8, weight=Decimal("50.5"), position=0
+            entry=first, reps=8, weight=50, position=0
         )
         WeightsWorkoutSet.objects.create(entry=first, reps=6, position=1)
         second = WeightsWorkoutExercise.objects.create(
             workout=workout, exercise_id=61, position=1
         )
         WeightsWorkoutSet.objects.create(
-            entry=second, duration_seconds=90, weight=Decimal("10"), position=0
+            entry=second, duration_seconds=90, weight=10, position=0
         )
 
         response = self.client.post(
@@ -3012,12 +3011,12 @@ class WeightsWorkoutViewTests(TestCase):
         first_sets = list(entries[0].sets.all())
         self.assertEqual([model_set.reps for model_set in first_sets], [8, 6])
         self.assertEqual(
-            [model_set.weight for model_set in first_sets], [Decimal("50.5"), None]
+            [model_set.weight for model_set in first_sets], [50, None]
         )
         self.assertEqual([model_set.position for model_set in first_sets], [0, 1])
         timed_set = entries[1].sets.get()
         self.assertEqual(timed_set.duration_seconds, 90)
-        self.assertEqual(timed_set.weight, Decimal("10"))
+        self.assertEqual(timed_set.weight, 10)
         self.assertIsNone(timed_set.reps)
 
     def test_duplicate_leaves_the_original_alone(self):
@@ -3070,8 +3069,8 @@ class WeightsWorkoutViewTests(TestCase):
 
     def test_add_saves_a_weight_per_set(self):
         data = self._data([(1, [8, 8])])
-        data["sets0-0-weight"] = "50.5"
-        data["sets0-1-weight"] = "52.5"
+        data["sets0-0-weight"] = "50"
+        data["sets0-1-weight"] = "52"
 
         response = self.client.post(reverse("weights:workout_add"), data)
 
@@ -3079,8 +3078,17 @@ class WeightsWorkoutViewTests(TestCase):
         entry = WeightsWorkout.objects.get().exercises.get()
         self.assertEqual(
             [model_set.weight for model_set in entry.sets.all()],
-            [Decimal("50.5"), Decimal("52.5")],
+            [50, 52],
         )
+
+    def test_add_rejects_a_fractional_weight(self):
+        data = self._data([(1, [8])])
+        data["sets0-0-weight"] = "50.5"
+
+        response = self.client.post(reverse("weights:workout_add"), data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(WeightsWorkout.objects.exists())
 
     def test_add_page_labels_weight_with_the_profile_units(self):
         UserProfile.objects.create(user=self.user, units="metric")
@@ -3101,13 +3109,13 @@ class WeightsWorkoutViewTests(TestCase):
             workout=workout, exercise_id=1, position=0
         )
         WeightsWorkoutSet.objects.create(
-            entry=entry, reps=8, weight=Decimal("50"), position=0
+            entry=entry, reps=8, weight=50, position=0
         )
         UserProfile.objects.create(user=self.user, units="metric")
 
         response = self.client.get(reverse("weights:workout_list"))
 
-        self.assertContains(response, "8 reps @ 50.00 kg")
+        self.assertContains(response, "8 reps @ 50 kg")
 
 
 class WeightsVisibilityTests(TestCase):

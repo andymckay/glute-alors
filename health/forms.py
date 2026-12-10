@@ -13,9 +13,9 @@ class HealthForm(forms.ModelForm):
             "weight": forms.NumberInput(
                 attrs={
                     "class": "form-control",
-                    "step": "0.1",
+                    "step": "1",
                     "min": "0",
-                    "placeholder": "e.g. 176.4",
+                    "placeholder": "e.g. 176",
                 }
             ),
             "systolic": forms.NumberInput(

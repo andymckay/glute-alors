@@ -13,10 +13,8 @@ from core.models import CreatedByModel
 class Health(CreatedByModel):
     """A set of health measurements recorded at one point in time."""
 
-    weight = models.DecimalField(
+    weight = models.PositiveIntegerField(
         "weight (lb)",
-        max_digits=5,
-        decimal_places=1,
         null=True,
         blank=True,
         help_text="Weight in pounds.",

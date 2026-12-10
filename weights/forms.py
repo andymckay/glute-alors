@@ -209,7 +209,7 @@ class WeightsWorkoutSetForm(forms.ModelForm):
                 attrs={
                     "class": "form-control form-control-sm",
                     "min": "0",
-                    "step": "0.5",
+                    "step": "1",
                     "style": "width:5rem",
                 }
             ),
