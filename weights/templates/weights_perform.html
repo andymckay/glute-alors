@@ -31,7 +31,8 @@
     {% for group in step_groups %}
         {% with exercise=group.entry.exercise %}
             <div class="card perform-exercise{% if not group.current %} d-none{% endif %} mb-2"
-                 data-exercise-group="{{ group.entry.pk }}">
+                 data-exercise-group="{{ group.entry.pk }}"
+                 data-superset="{{ group.entry.superset_id|default_if_none:'' }}">
                 <div class="card-body {% if exercise.image_url %} has-exercise-image{% endif %}" {% if exercise.image_url %}style="--exercise-image: url('{{ exercise.image_url }}');"{% endif %}>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <h3 class="card-title mb-0">{{ exercise.name }}</h3>
@@ -41,10 +42,10 @@
                         <span class="badge bg-success{% if group.done != group.total %} d-none{% endif %}" data-done-badge>Completed</span>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
-                        <p>Exercise <a class="" href="#exercise-description-{{ forloop.counter }}"
-                                data-bs-toggle="collapse">description</a>
-                        or <a class="" href="#exercise-image-{{ forloop.counter }}"
-                                data-bs-toggle="collapse">image</a>.
+                        <p><a class="" href="#exercise-description-{{ forloop.counter }}"
+                                data-bs-toggle="collapse">Description</a>
+                        &bull; <a class="" href="#exercise-image-{{ forloop.counter }}"
+                                data-bs-toggle="collapse">Image</a>
                         </p>
                     </div>
                     <div class="mt-2 collapse" id="exercise-description-{{ forloop.counter }}">
@@ -84,22 +85,21 @@
                                         data-done="{{ step.done|yesno:'true,false' }}">
                                     <td>
                                         {% if step.timed %}
-                                            <div class="input-group input-group-sm">
-                                                <input type="text" class="form-control form-control-sm" inputmode="numeric"
-                                                        name="set-{{ step.set.pk }}-duration" form="log-set"
+                                            <div class="input-group input-group">
+                                                <input type="text" class="form-control form-control" inputmode="numeric"
+                                                        name="set-{{ step.set.pk }}-duration" form="log-set" style="width:6em"
                                                         placeholder="m:ss" value="{{ step.set.duration|default_if_none:'' }}">
                                                 <button type="button" class="btn btn-outline-secondary" data-timer="{{ step.set.duration_seconds|default_if_none:'' }}">⏱</button>
                                             </div>
                                         {% else %}
-                                            <input type="number" class="form-control form-control-sm" inputmode="numeric" min="1"
+                                            <input type="text" class="form-control" style="width:6em"
                                                     name="set-{{ step.set.pk }}-reps" form="log-set"
                                                     value="{{ step.set.reps|default_if_none:'' }}">
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <input type="number" class="form-control form-control-sm" inputmode="numeric"
-                                                min="0" step="1" name="set-{{ step.set.pk }}-weight" form="log-set"
-                                                value="{{ step.set.weight|default_if_none:'' }}">
+                                        <input type="text" class="form-control form-control-sm"  name="set-{{ step.set.pk }}-weight" form="log-set"
+                                                value="{{ step.set.weight|default_if_none:'' }}" style="width:6em">
                                     </td>
                                     <td>
                                             <a class="link-underline link-underline-opacity-0" data-bs-toggle="collapse" href="#set-details-{{ step.set.pk }}">➕</a>

@@ -1072,13 +1072,13 @@ function initWorkoutRunner() {
 
     const isDone = (step) => step.dataset.done === "true";
 
-    /**
-     * The round a set belongs to: a superset is done one round at a time, while
-     * an exercise on its own has no round to speak of.
-     */
-    const roundOf = (step) => step.dataset.round || "";
-
     const groupOf = (step) => (step ? step.closest("[data-exercise-group]") : null);
+
+    /** The superset an exercise belongs to, if any. */
+    const supersetOf = (step) => {
+        const group = groupOf(step);
+        return group ? group.dataset.superset || "" : "";
+    };
 
     // Which exercise is being logged: the one picked from the full list, or the
     // one holding the first set still to do. `showEveryGroup` opens the lot,
@@ -1167,35 +1167,36 @@ function initWorkoutRunner() {
     };
 
     /**
-     * Whether a picked exercise is still the one to be doing: it keeps its place
-     * while it has a set to do in the round being worked through, and once it
-     * has nothing left to log at all — the page then offers the way back to the
-     * calendar in place of another set. An exercise on its own has no round to
-     * give way on, so only its last set moves the page on.
+     * The first set still to do in a superset after the one just logged,
+     * wrapping round to its first exercise for the next round. Null once the
+     * superset has nothing left to do.
      */
-    const holdsItsPlace = (next) => {
-        const left = Array.from(
-            pickedGroup.querySelectorAll(".perform-step")
-        ).filter((step) => !isDone(step));
+    const nextInSuperset = (step) => {
+        const superset = supersetOf(step);
+        if (!superset) {
+            return null;
+        }
+        const index = steps.indexOf(step);
+        const ordered = steps.slice(index + 1).concat(steps.slice(0, index));
         return (
-            !left.length ||
-            left.some(
-                (step) => !roundOf(step) || roundOf(step) === roundOf(next)
-            )
+            ordered.find(
+                (other) => !isDone(other) && supersetOf(other) === superset
+            ) || null
         );
     };
 
     /**
-     * Let the workout's own order back in once a set is logged: an exercise that
-     * has done its set for the round hands the page to the next one in the
-     * superset, which brings the first back round for the next round.
+     * Let the workout's own order back in once a set is logged: an exercise in
+     * a superset hands the page to the next exercise in its rounds, which
+     * brings the first one back round for the next round. An exercise on its
+     * own keeps its place until its sets are done.
      */
-    const releasePick = () => {
-        const next = steps.find((step) => !isDone(step));
-        if (!next || !pickedGroup || holdsItsPlace(next)) {
+    const releasePick = (logged) => {
+        if (!pickedGroup || !logged || !supersetOf(logged)) {
             return;
         }
-        pickedGroup = null;
+        const next = nextInSuperset(logged);
+        pickedGroup = next ? groupOf(next) : null;
     };
 
     const formatTime = (seconds) => {
@@ -1637,9 +1638,9 @@ function initWorkoutRunner() {
             setDone(logged);
         }
         setFinished(data.finished);
-        // An exercise that has done its set for the round hands the page on to
-        // the next one in the superset.
-        releasePick();
+        // An exercise in a superset hands the page on to the next one in its
+        // round.
+        releasePick(logged);
         updateProgress();
         const next = steps.find((other) => !isDone(other));
         const rest = logged ? Number(logged.dataset.stepRest) || 0 : 0;
