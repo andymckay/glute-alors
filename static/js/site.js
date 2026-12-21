@@ -8,14 +8,22 @@ function initSite() {
     );
 
     // Do a timezone check
+    const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const userTimezone = document.getElementById("timezone");
     if (userTimezone) {
-        if (userTimezone.innerText !== Intl.DateTimeFormat().resolvedOptions().timeZone) {
+        if (userTimezone.innerText !== browserTimezone) {
             const timezoneElement = document.getElementById("timezone-alert");
             if (timezoneElement) {
                 timezoneElement.classList.remove("d-none");
             }
         }
+    }
+
+    // On the profile page, say which timezone the browser is in next to the
+    // one the profile has picked.
+    const browserTimezoneField = document.querySelector("[data-browser-timezone]");
+    if (browserTimezoneField) {
+        browserTimezoneField.textContent = `Your browser's timezone: ${browserTimezone}`;
     }
 
     // Hook up switch theme
@@ -1041,13 +1049,20 @@ function initWorkoutRunner() {
     const stepsUrl = window.location.href;
     let finished = runner.dataset.finished === "true";
     let restTimer = null;
-    let restLeft = 0;
+    // When the rest is up on the clock, so time spent in a background tab is
+    // not counted as rest still to come.
+    let restEndsAt = 0;
+    let restHideTimer = null;
     // The set the timer belongs to, how long it has left, and what it started
     // from, so the same set can be counted down again.
     let timerStep = null;
     let timerLeft = 0;
     let timerPlanned = 0;
     let timerInterval = null;
+    // When the running countdown's current second began on the clock, so the
+    // seconds that have passed can be counted off even if ticks were held
+    // back while the page was in the background.
+    let timerTickAt = 0;
     // A unilateral set is timed on each side in turn: the labels say which
     // side the countdown is on, and the index says how far through them it is.
     const TIMER_SIDES = ["Left side", "Right side"];
@@ -1354,24 +1369,34 @@ function initWorkoutRunner() {
 
     const hideRest = () => {
         window.clearInterval(restTimer);
+        window.clearTimeout(restHideTimer);
         restTimer = null;
+        restHideTimer = null;
         if (restModal) {
             restModal.hide();
         }
     };
 
     const tickRest = () => {
-        restLeft -= 1;
-        if (restLeft > 0) {
-            restTime.textContent = formatTime(restLeft);
+        // The rest ends at a time on the clock rather than so many ticks in,
+        // so a tab that was in the background comes back where it should be.
+        const left = Math.ceil((restEndsAt - Date.now()) / 1000);
+        if (left > 0) {
+            restTime.textContent = formatTime(left);
             return;
         }
+        window.clearInterval(restTimer);
+        restTimer = null;
         restPanel.classList.add("finished");
         restTime.textContent = "Go";
+        // The same two notes as a set timer running out, so the end of the
+        // rest is heard without looking at the phone.
+        beep(880, 0.12);
+        beep(1320, 0.3, 0.16);
         if (navigator.vibrate) {
             navigator.vibrate(300);
         }
-        window.setTimeout(() => {
+        restHideTimer = window.setTimeout(() => {
             hideRest();
             showCurrent();
         }, 800);
@@ -1383,12 +1408,14 @@ function initWorkoutRunner() {
             showCurrent();
             return;
         }
-        restLeft = seconds;
-        restTime.textContent = formatTime(restLeft);
+        window.clearInterval(restTimer);
+        window.clearTimeout(restHideTimer);
+        restHideTimer = null;
+        restEndsAt = Date.now() + seconds * 1000;
+        restTime.textContent = formatTime(seconds);
         restNext.textContent = message || "";
         restPanel.classList.remove("finished");
         restModal.show();
-        window.clearInterval(restTimer);
         restTimer = window.setInterval(tickRest, 1000);
     };
 
@@ -1487,33 +1514,8 @@ function initWorkoutRunner() {
         paintTimer();
     };
 
-    const tickTimer = () => {
-        // The set's own time waits until the lead-in has been counted off, a
-        // second at a time, counted in.
-        if (timerLead > 0) {
-            timerLead -= 1;
-            paintTimer();
-            beep(660, 0.08);
-            return;
-        }
-        timerLeft -= 1;
-        if (timerLeft > 0) {
-            paintTimer();
-            return;
-        }
-        // A unilateral set counts one side down, then the other: line the next
-        // side up and let the same countdown carry on.
-        if (timerSideIndex + 1 < timerSides.length) {
-            timerSideIndex += 1;
-            timerLeft = timerPlanned;
-            timerLead = TIMER_LEAD_IN;
-            paintTimer();
-            beep(880, 0.12);
-            if (navigator.vibrate) {
-                navigator.vibrate(200);
-            }
-            return;
-        }
+    /** The set's time is up, or its last side: tick the set off. */
+    const finishTimer = () => {
         stopCountdown();
         timerTime.textContent = "Done";
         // A different sound for the end of the set, so it is not mistaken for
@@ -1536,6 +1538,66 @@ function initWorkoutRunner() {
     };
 
     /**
+     * Count the timer on by a number of seconds, one at a time: normally the
+     * single second a tick is for, or the seconds that went by while the
+     * browser was busy or in the background. Only a single second is beeped;
+     * a set caught up to its end still sounds as done.
+     */
+    const advanceTimer = (seconds) => {
+        const heard = seconds === 1;
+        for (let step = 0; step < seconds; step += 1) {
+            // The set's own time waits until the lead-in has been counted
+            // off, a second at a time, counted in.
+            if (timerLead > 0) {
+                timerLead -= 1;
+                if (heard) {
+                    // Each second counting in gets a tick, and the set's own
+                    // time starting gets a different note so it is heard for
+                    // what it is.
+                    if (timerLead > 0) {
+                        beep(660, 0.08);
+                    } else {
+                        beep(880, 0.12);
+                    }
+                }
+                continue;
+            }
+            timerLeft -= 1;
+            if (timerLeft > 0) {
+                continue;
+            }
+            // A unilateral set counts one side down, then the other: line
+            // the next side up and let the same countdown carry on.
+            if (timerSideIndex + 1 < timerSides.length) {
+                timerSideIndex += 1;
+                timerLeft = timerPlanned;
+                timerLead = TIMER_LEAD_IN;
+                if (heard) {
+                    beep(880, 0.12);
+                    if (navigator.vibrate) {
+                        navigator.vibrate(200);
+                    }
+                }
+                continue;
+            }
+            finishTimer();
+            return;
+        }
+        paintTimer();
+    };
+
+    const tickTimer = () => {
+        // A tick can be held back while the page is in the background, so go
+        // by the clock: every whole second that has passed is counted off.
+        const passed = Math.floor((Date.now() - timerTickAt) / 1000);
+        if (passed <= 0) {
+            return;
+        }
+        timerTickAt += passed * 1000;
+        advanceTimer(passed);
+    };
+
+    /**
      * Start the countdown: a few seconds to get into position the first time,
      * then the set's own time. Continuing after a pause picks up straight away.
      */
@@ -1551,9 +1613,16 @@ function initWorkoutRunner() {
         }
         // Only the first start counts the user in; continuing a paused set
         // gets straight back to its time.
-        timerLead = timerStarted ? 0 : TIMER_LEAD_IN;
+        const countingIn = !timerStarted;
         timerStarted = true;
+        timerLead = countingIn ? TIMER_LEAD_IN : 0;
         primeAudio();
+        // The first second of the count-in is beeped from here, so every
+        // second of it is heard.
+        if (countingIn) {
+            beep(660, 0.08);
+        }
+        timerTickAt = Date.now();
         window.clearInterval(timerInterval);
         timerInterval = window.setInterval(tickTimer, 1000);
         paintTimer();
@@ -1672,6 +1741,9 @@ function initWorkoutRunner() {
             return;
         }
         event.preventDefault();
+        // Logging a set starts the rest after it, so open the audio here
+        // while the press is going on, ready for the beep when it ends.
+        primeAudio();
         // A timed set is counted down rather than logged by hand: start its
         // timer, which logs the set as complete when it runs out.
         const step = steps[currentIndex()];
@@ -1768,9 +1840,18 @@ function initWorkoutRunner() {
             return;
         }
         if (event.target.closest(".js-rest-more")) {
-            restLeft += 15;
+            // More time on the clock, and the countdown picked back up if the
+            // rest had already finished.
+            restEndsAt = Math.max(restEndsAt, Date.now()) + 15 * 1000;
+            window.clearTimeout(restHideTimer);
+            restHideTimer = null;
             restPanel.classList.remove("finished");
-            restTime.textContent = formatTime(restLeft);
+            restTime.textContent = formatTime(
+                Math.ceil((restEndsAt - Date.now()) / 1000)
+            );
+            if (restTimer === null) {
+                restTimer = window.setInterval(tickRest, 1000);
+            }
         }
     });
 
@@ -1837,6 +1918,26 @@ function initWorkoutRunner() {
         paintElapsed();
         window.setInterval(paintElapsed, 1000);
     }
+
+    /**
+     * The browser holds timers back in a background tab, so when the page is
+     * back in front, put every one of them where the clock says it should be.
+     */
+    const catchUpTimers = () => {
+        if (document.visibilityState === "hidden") {
+            return;
+        }
+        paintElapsed();
+        if (restTimer !== null) {
+            tickRest();
+        }
+        if (timerInterval !== null) {
+            tickTimer();
+        }
+    };
+
+    document.addEventListener("visibilitychange", catchUpTimers);
+    window.addEventListener("focus", catchUpTimers);
 
     // Keep the screen on while a workout is being done.
     if (navigator.wakeLock) {

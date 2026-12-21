@@ -99,6 +99,19 @@ class ProfileViewTests(TestCase):
         self.assertContains(response, "Timezone")
         self.assertTrue(UserProfile.objects.filter(user=self.user).exists())
 
+    def test_profile_page_shows_the_browser_timezone_below_timezone(self):
+        response = self.client.get(reverse("alors:profile"))
+        html = response.content.decode()
+        self.assertContains(response, "data-browser-timezone")
+        # The browser's own timezone is filled in under the timezone field,
+        # before the next one.
+        self.assertLess(
+            html.index('name="timezone"'), html.index("data-browser-timezone")
+        )
+        self.assertLess(
+            html.index("data-browser-timezone"), html.index('name="units"')
+        )
+
     def test_profile_page_lists_other_users_for_visibility(self):
         other = User.objects.create_user(username="other", password="secret")
         admin = User.objects.create_superuser(

@@ -26,6 +26,9 @@
                         {% if field.help_text %}
                             <div class="form-text">{{ field.help_text }}</div>
                         {% endif %}
+                        {% if field.name == "timezone" %}
+                            <div class="form-text" data-browser-timezone></div>
+                        {% endif %}
                         {% for error in field.errors %}
                             <div class="invalid-feedback d-block">{{ error }}</div>
                         {% endfor %}

@@ -87,19 +87,19 @@
                                         {% if step.timed %}
                                             <div class="input-group input-group">
                                                 <input type="text" class="form-control form-control" inputmode="numeric"
-                                                        name="set-{{ step.set.pk }}-duration" form="log-set" style="width:6em"
+                                                        name="set-{{ step.set.pk }}-duration" form="log-set" style="width:4em"
                                                         placeholder="m:ss" value="{{ step.set.duration|default_if_none:'' }}">
                                                 <button type="button" class="btn btn-outline-secondary" data-timer="{{ step.set.duration_seconds|default_if_none:'' }}">⏱</button>
                                             </div>
                                         {% else %}
-                                            <input type="text" class="form-control" style="width:6em"
+                                            <input type="text" class="form-control" style="width:4em"
                                                     name="set-{{ step.set.pk }}-reps" form="log-set"
                                                     value="{{ step.set.reps|default_if_none:'' }}">
                                         {% endif %}
                                     </td>
                                     <td>
                                         <input type="text" class="form-control form-control-sm"  name="set-{{ step.set.pk }}-weight" form="log-set"
-                                                value="{{ step.set.weight|default_if_none:'' }}" style="width:6em">
+                                                value="{{ step.set.weight|default_if_none:'' }}" style="width:4em">
                                     </td>
                                     <td>
                                             <a class="link-underline link-underline-opacity-0" data-bs-toggle="collapse" href="#set-details-{{ step.set.pk }}">➕</a>
