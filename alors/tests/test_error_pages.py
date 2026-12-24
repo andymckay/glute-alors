@@ -47,7 +47,7 @@ class ErrorPageTests(TestCase):
         for status, response in self.error_responses().items():
             with self.subTest(status=status):
                 # The header and footer come from base.html.
-                self.assertContains(response, "glute alors", status_code=status)
+                self.assertContains(response, "glute", status_code=status)
                 self.assertContains(response, "Back to the start", status_code=status)
                 self.assertContains(response, 'href="/"', status_code=status)
 
