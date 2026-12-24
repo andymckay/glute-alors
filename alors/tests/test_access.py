@@ -77,7 +77,9 @@ class LoggedOutViewTests(TestCase):
 
     def test_planned_workout_webcal_is_publicly_available(self):
         # The ICS feed is intentionally public so calendar apps can subscribe.
-        response = self.client.get(reverse("alors:planned_webcal"))
+        user = User.objects.create_user(username="runner")
+        url = reverse("alors:planned_webcal", args=[user.username])
+        response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
     def test_saved_workout_list_requires_login(self):

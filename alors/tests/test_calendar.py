@@ -27,23 +27,27 @@ class WebCalFeedTests(TestCase):
         self.user = User.objects.create_user(username="runner", password="secret123")
         self.client.force_login(self.user)
         self.workout = PlannedWorkout.objects.create(
+            created_by=self.user,
             workout_type=WorkoutType.RUN,
             workout_date="2026-09-02",
             total_distance="10.50",
             notes="Keep it steady",
         )
 
+    def feed_url(self):
+        return reverse("alors:planned_webcal", args=[self.user.username])
+
     def feed_calendar(self):
-        response = self.client.get(reverse("alors:planned_webcal"))
+        response = self.client.get(self.feed_url())
         self.assertEqual(response.status_code, 200)
         return Calendar.from_ical(response.content)
 
     def test_feed_returns_icalendar_content_type(self):
-        response = self.client.get(reverse("alors:planned_webcal"))
+        response = self.client.get(self.feed_url())
         self.assertTrue(response["Content-Type"].startswith("text/calendar"))
 
     def test_feed_sets_download_filename(self):
-        response = self.client.get(reverse("alors:planned_webcal"))
+        response = self.client.get(self.feed_url())
         self.assertIn("planned-workouts.ics", response["Content-Disposition"])
 
     def test_feed_is_available_without_login(self):
@@ -70,6 +74,7 @@ class WebCalFeedTests(TestCase):
 
     def test_feed_orders_workouts_by_date(self):
         PlannedWorkout.objects.create(
+            created_by=self.user,
             workout_type=WorkoutType.WALK,
             workout_date="2026-09-01",
             total_distance="3.00",
@@ -79,6 +84,32 @@ class WebCalFeedTests(TestCase):
         self.assertEqual(start_dates, sorted(start_dates))
         self.assertEqual(start_dates[0], date(2026, 9, 1))
         self.assertEqual(start_dates[1], date(2026, 9, 2))
+
+    def test_feed_only_shows_workouts_visible_to_the_user(self):
+        shared = User.objects.create_user(username="shared", password="secret")
+        stranger = User.objects.create_user(username="stranger", password="secret")
+        UserProfile.objects.create(user=shared).visibility.add(self.user)
+        UserProfile.objects.create(user=stranger)
+        PlannedWorkout.objects.create(
+            created_by=shared,
+            workout_type=WorkoutType.WALK,
+            workout_date="2026-09-03",
+            total_distance="5.00",
+        )
+        PlannedWorkout.objects.create(
+            created_by=stranger,
+            workout_type=WorkoutType.WALK,
+            workout_date="2026-09-04",
+            total_distance="6.00",
+        )
+
+        calendar = self.feed_calendar()
+        start_dates = [event.get("dtstart").dt for event in calendar.walk("VEVENT")]
+        self.assertEqual(start_dates, [date(2026, 9, 2), date(2026, 9, 3)])
+
+    def test_feed_unknown_username_returns_404(self):
+        url = reverse("alors:planned_webcal", args=["nobody"])
+        self.assertEqual(self.client.get(url).status_code, 404)
 
 
 class CalendarSummaryVisibilityTests(TestCase):

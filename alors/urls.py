@@ -43,7 +43,7 @@ urlpatterns = [
         name="move_planned_workout",
     ),
     path(
-        "planned/webcal.ics",
+        "planned/<str:username>/webcal.ics",
         views.planned_webcal,
         name="planned_webcal",
     ),

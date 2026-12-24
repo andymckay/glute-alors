@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import auth
+from django.contrib.auth import get_user_model
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -577,13 +578,17 @@ def workout_edit(request, pk):
     )
 
 
-def planned_webcal(request):
-    """Return every planned workout as an iCalendar (.ics) document.
+def planned_webcal(request, username):
+    """Return the planned workouts visible to a user as an iCalendar (.ics) document.
 
     The document can be downloaded and imported, or the URL subscribed to
-    via the ``webcal://`` scheme in most calendar applications.
+    via the ``webcal://`` scheme in most calendar applications. Only
+    workouts the named user is allowed to see are included.
     """
-    workouts = PlannedWorkout.objects.all().order_by("workout_date")
+    user = get_object_or_404(get_user_model(), username=username)
+    workouts = PlannedWorkout.objects.filter(
+        created_by__in=visible_users(user)
+    ).order_by("workout_date")
     payload = render_calendar(workouts, base_url=request.build_absolute_uri("/"))
     response = HttpResponse(payload, content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="planned-workouts.ics"'
