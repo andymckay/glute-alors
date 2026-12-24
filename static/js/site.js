@@ -198,6 +198,10 @@ function initHeartRateCharts() {
             chart.tip.style.left = `${Math.max(4, Math.min(pixelX + 10, maxLeft))}px`;
             chart.tip.style.top = `${(rect.height / H) * Y_TOP}px`;
         });
+
+        if (window.workoutRoute) {
+            window.workoutRoute.show(targetTime);
+        }
     };
 
     const hideAll = () => {
@@ -205,6 +209,9 @@ function initHeartRateCharts() {
             chart.line.style.visibility = "hidden";
             chart.tip.style.display = "none";
         });
+        if (window.workoutRoute) {
+            window.workoutRoute.hide();
+        }
     };
 
     charts.forEach((chart) => {

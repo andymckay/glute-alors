@@ -278,6 +278,15 @@ class RouteMapTests(TestCase):
         self.assertContains(response, 'id="workout-map"')
         self.assertContains(response, "tile.openstreetmap.org")
 
+    def test_map_route_track_includes_elapsed_time_for_hover(self):
+        workout = self.create_workout(self.route_data())
+        response = self.client.get(reverse("alors:workout_detail", args=[workout.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "window.workoutRoute")
+        self.assertContains(response, "[49.2827, -123.1207, 0.0]")
+        self.assertContains(response, "[49.2837, -123.1187, 60.0]")
+        self.assertContains(response, "[49.2847, -123.1167, 120.0]")
+
     def test_no_gps_data_means_no_map(self):
         workout = self.create_workout()
         response = self.client.get(reverse("alors:workout_detail", args=[workout.pk]))

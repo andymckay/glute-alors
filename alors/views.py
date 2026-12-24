@@ -498,7 +498,7 @@ def workout_detail(request, pk):
         {
             "workout": workout,
             "planned": workout.get_planned,
-            "route_points": json.dumps(fit.get_route_points()),
+            "route_track": json.dumps(fit.get_route_track()),
             "power_series": fit.get_power_series(),
             "elevation_series": fit.get_elevation_series(),
             "pace_series": fit.get_pace_series(),

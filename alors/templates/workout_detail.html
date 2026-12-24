@@ -140,17 +140,18 @@
             {% endif %}
             {% endwith %}
 
-            {% if route_points and route_points != "[]" %}
+            {% if route_track and route_track != "[]" %}
                 <div class="mt-2">
                     <div id="workout-map" style="height: 320px; border-radius: .375rem;"></div>
                 </div>
                 <script>
                     (function () {
-                        const route = {{ route_points|safe }};
-                        if (!route || route.length < 2) {
+                        const track = {{ route_track|safe }};
+                        if (!track || track.length < 2) {
                             document.getElementById("workout-map").style.display = "none";
                             return;
                         }
+                        const route = track.map(([lat, lon]) => [lat, lon]);
                         const map = L.map("workout-map", { scrollWheelZoom: false });
                         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
                             maxZoom: 19,
@@ -181,6 +182,45 @@
                         );
 
                         map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+
+                        const routePoint = L.circleMarker(route[0], {
+                            radius: 7,
+                            color: "#fff",
+                            weight: 2,
+                            fillColor: "#0d6efd",
+                            fillOpacity: 1,
+                            interactive: false,
+                        });
+
+                        const nearestPoint = (seconds) => {
+                            let low = 0;
+                            let high = track.length - 1;
+                            while (high - low > 1) {
+                                const mid = (low + high) >> 1;
+                                if (track[mid][2] <= seconds) {
+                                    low = mid;
+                                } else {
+                                    high = mid;
+                                }
+                            }
+                            const lowGap = Math.abs(track[low][2] - seconds);
+                            const highGap = Math.abs(track[high][2] - seconds);
+                            return lowGap <= highGap ? low : high;
+                        };
+
+                        window.workoutRoute = {
+                            show(seconds) {
+                                routePoint.setLatLng(route[nearestPoint(seconds)]);
+                                if (!map.hasLayer(routePoint)) {
+                                    routePoint.addTo(map);
+                                }
+                            },
+                            hide() {
+                                if (map.hasLayer(routePoint)) {
+                                    map.removeLayer(routePoint);
+                                }
+                            },
+                        };
                     })();
                 </script>
             {% endif %}

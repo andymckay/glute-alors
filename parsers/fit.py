@@ -115,6 +115,9 @@ class Parser:
     def get_distance_series(self, max_points=300):
         raise NotImplementedError
 
+    def get_route_track(self, max_points=500):
+        raise NotImplementedError
+
     def get_route_points(self, max_points=500):
         raise NotImplementedError
 
@@ -170,6 +173,9 @@ class NullParser(Parser):
         return []
 
     def get_distance_series(self, max_points=300):
+        return []
+
+    def get_route_track(self, max_points=500):
         return []
 
     def get_route_points(self, max_points=500):
@@ -291,12 +297,13 @@ class Fit(Parser):
             return timedelta(seconds=int(seconds_per_km))
         return None
 
-    def _record_series(self, extract, max_points=300):
+    def _record_series(self, extract, max_points=300, min_points=2):
         """Build ``(seconds, value)`` samples from the FIT records.
 
         ``extract`` maps a record to a numeric value (or ``None`` to skip it).
         Times are seconds from the first record; if timestamps are unusable the
-        value is plotted against the record index instead.
+        value is plotted against the record index instead. Series with fewer
+        than ``min_points`` samples are returned empty.
         """
         if not self.records:
             return []
@@ -309,6 +316,9 @@ class Fit(Parser):
             if value is None:
                 continue
             timestamp = record.get("timestamp")
+            if timestamp is None:
+                usable = False
+                break
             if isinstance(timestamp, str):
                 try:
                     timestamp = isoparse(timestamp)
@@ -335,12 +345,12 @@ class Fit(Parser):
         if not usable:
             values = [
                 extracted
-                for record in records
+                for record in self.records
                 if (extracted := extract(record)) is not None
             ]
             samples = [(float(i), value) for i, value in enumerate(values)]
 
-        if len(samples) < 2:
+        if len(samples) < min_points:
             return []
         if len(samples) > max_points:
             step = len(samples) / float(max_points)
@@ -458,31 +468,41 @@ class Fit(Parser):
 
         return self._record_series(km, max_points)
 
-    def get_route_points(self, max_points=500):
-        """Return the workout's GPS track as ``[lat, lon]`` pairs (degrees)."""
-        points = []
-        for record in self.records:
+    def get_route_track(self, max_points=500):
+        """Return the workout's GPS track as ``[lat, lon, seconds]`` triples.
+
+        ``seconds`` is elapsed time from the start of the track, using the same
+        time axis as the chart series so a graph point can be found on the map.
+        """
+
+        def position(record):
             lat = record.get("position_lat")
             lon = record.get("position_long")
             if lat is None or lon is None:
-                continue
+                return None
             try:
                 lat = float(lat)
                 lon = float(lon)
             except (TypeError, ValueError):
-                continue
+                return None
             # FIT positions can be stored as semicircles; convert to degrees.
             if abs(lat) > 90 or abs(lon) > 180:
                 lat = lat * (180.0 / 2**31)
                 lon = lon * (180.0 / 2**31)
             if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-                continue
-            points.append([round(lat, 6), round(lon, 6)])
+                return None
+            return [round(lat, 6), round(lon, 6)]
 
-        if len(points) > max_points:
-            step = len(points) / float(max_points)
-            points = [points[int(i * step)] for i in range(max_points)]
-        return points
+        return [
+            [lat, lon, seconds]
+            for seconds, (lat, lon) in self._record_series(
+                position, max_points, min_points=1
+            )
+        ]
+
+    def get_route_points(self, max_points=500):
+        """Return the workout's GPS track as ``[lat, lon]`` pairs (degrees)."""
+        return [[lat, lon] for lat, lon, _ in self.get_route_track(max_points)]
 
     def get_recorded_on(self):
         try:

@@ -294,6 +294,21 @@ class FitRouteTests(unittest.TestCase):
         self.assertEqual(len(route), 3)
         self.assertAlmostEqual(route[0][0], 49.2827)
         self.assertAlmostEqual(route[0][1], -123.1207)
+        self.assertEqual(len(route[0]), 2)
+
+    def test_route_track_includes_elapsed_seconds(self):
+        fit = Fit(json.loads(self.route_data()))
+        track = fit.get_route_track()
+        self.assertEqual([point[2] for point in track], [0.0, 60.0, 120.0])
+        self.assertAlmostEqual(track[1][0], 49.2837)
+        self.assertAlmostEqual(track[1][1], -123.1187)
+
+    def test_route_track_falls_back_to_index_without_timestamps(self):
+        data = json.loads(self.route_data())
+        for record in data["record_mesgs"]:
+            del record["timestamp"]
+        track = Fit(data).get_route_track()
+        self.assertEqual([point[2] for point in track], [0.0, 1.0, 2.0])
 
 
 class FitMetadataTests(unittest.TestCase):
